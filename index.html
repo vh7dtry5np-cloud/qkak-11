@@ -1,0 +1,407 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>灵译 Translator · 多语言翻译网页</title>
+  <meta name="description" content="支持多语言切换、高度自定义翻译网页。" />
+  <link rel="stylesheet" href="assets/styles.css" />
+  <script>
+    (function () {
+      try {
+        const raw = localStorage.getItem('lingyi-translator-settings-v1');
+        const s = raw ? JSON.parse(raw) : {};
+        const theme = s.themeMode === 'auto'
+          ? (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light')
+          : (s.themeMode || 'light');
+        document.documentElement.dataset.theme = theme;
+        document.documentElement.dataset.bg = s.bgMode || 'aurora';
+      } catch (e) {
+        document.documentElement.dataset.theme = 'light';
+        document.documentElement.dataset.bg = 'aurora';
+      }
+    })();
+  </script>
+</head>
+<body>
+  <div class="bg-stage" aria-hidden="true"></div>
+
+  <header class="topbar">
+    <div class="container topbar-inner">
+      <div class="brand">
+        <div class="brand-mark" aria-hidden="true">译</div>
+        <div class="brand-text">
+          <span class="brand-title">灵译 Translator</span>
+          <span class="brand-sub">多语言 · 歧义说明</span>
+        </div>
+      </div>
+      <div class="top-actions">
+        <button class="icon-btn" id="historyBtn" type="button" aria-label="打开历史记录">
+          <span aria-hidden="true">🕘</span><span>历史</span>
+        </button>
+        <button class="icon-btn" id="settingsBtn" type="button" aria-label="打开设置">
+          <span aria-hidden="true">⚙️</span><span>自定义</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main class="container">
+    <section class="hero">
+      <h1>让每一句翻译，都看清<em>语境与歧义</em></h1>
+      <p>支持中文、英语、日语、韩语、蒙古语及大量日常语言。免费引擎开箱即用，也可接入自定义 AI、LibreTranslate、DeepL 兼容服务；界面、字体、模糊度、术语表和提示词均可调整。</p>
+    </section>
+
+    <section class="language-bar glass" aria-label="语言选择栏">
+      <div class="lang-select" id="sourceLangSelect">
+        <button class="lang-button" id="sourceLangButton" type="button" aria-haspopup="listbox" aria-expanded="false">
+          <span class="lang-flag" id="sourceLangFlag">🌐</span>
+          <span class="lang-label">
+            <strong id="sourceLangName">自动检测</strong>
+            <small id="sourceLangNative">Auto detect</small>
+          </span>
+          <span class="chev" aria-hidden="true">▾</span>
+        </button>
+        <div class="lang-dropdown" id="sourceLangDropdown" role="listbox">
+          <input class="lang-search" id="sourceLangSearch" type="search" placeholder="搜索语言 / 代码 / 本地名" autocomplete="off" />
+          <div class="lang-list" id="sourceLangList"></div>
+        </div>
+      </div>
+
+      <button class="swap-btn" id="swapBtn" type="button" title="交换源语言与目标语言（Alt+S）" aria-label="交换语言">⇄</button>
+
+      <div class="lang-select" id="targetLangSelect">
+        <button class="lang-button" id="targetLangButton" type="button" aria-haspopup="listbox" aria-expanded="false">
+          <span class="lang-flag" id="targetLangFlag">🇨🇳</span>
+          <span class="lang-label">
+            <strong id="targetLangName">简体中文</strong>
+            <small id="targetLangNative">中文（简体）</small>
+          </span>
+          <span class="chev" aria-hidden="true">▾</span>
+        </button>
+        <div class="lang-dropdown" id="targetLangDropdown" role="listbox">
+          <input class="lang-search" id="targetLangSearch" type="search" placeholder="搜索语言 / 代码 / 本地名" autocomplete="off" />
+          <div class="lang-list" id="targetLangList"></div>
+        </div>
+      </div>
+
+      <div class="auto-badge"><span class="auto-dot"></span><span id="engineBadge">Google GTX · 免费</span></div>
+    </section>
+
+    <section class="translator-grid" aria-label="翻译区域">
+      <article class="panel glass">
+        <div class="panel-head">
+          <span class="panel-title">原文</span>
+          <span class="spacer"></span>
+          <button class="tool-btn" id="pasteBtn" type="button">📋 <span>粘贴</span></button>
+          <button class="tool-btn" id="sourceSpeakBtn" type="button">🔊 <span>朗读</span></button>
+          <button class="tool-btn" id="clearBtn" type="button">✕ <span>清空</span></button>
+        </div>
+        <div class="panel-body">
+          <textarea class="translator-text" id="sourceText" placeholder="输入或粘贴要翻译的文本……&#10;提示：Ctrl / Cmd + Enter 立即翻译，Alt + S 交换语言。" spellcheck="false"></textarea>
+          <div class="translate-row">
+            <button class="btn primary" id="translateBtn" type="button">✨ 翻译</button>
+            <label class="tool-btn" style="cursor:pointer;">
+              <input type="checkbox" id="autoTranslateToggle" style="accent-color: var(--accent);" />
+              <span>自动翻译</span>
+            </label>
+            <select class="engine-select" id="engineSelect" aria-label="翻译引擎">
+              <option value="google">Google GTX（免费备用）</option>
+              <option value="mymemory">MyMemory（免费备用）</option>
+              <option value="libre">LibreTranslate（可自部署）</option>
+              <option value="openai">自定义 AI / OpenAI 兼容</option>
+              <option value="deepl">DeepL 兼容代理</option>
+            </select>
+          </div>
+          <div class="status-line" id="statusLine" aria-live="polite">准备就绪。免费接口可能因网络或限流不可用，可在设置中切换引擎。</div>
+        </div>
+        <div class="panel-footer">
+          <span class="char-count" id="charCount">0 字符</span>
+          <span class="tool-btn" id="sourceLangHint">源语言：自动检测</span>
+        </div>
+      </article>
+
+      <article class="panel glass">
+        <div class="panel-head">
+          <span class="panel-title">译文</span>
+          <span class="spacer"></span>
+          <button class="tool-btn" id="copyBtn" type="button">📄 <span>复制</span></button>
+          <button class="tool-btn" id="resultSpeakBtn" type="button">🔊 <span>朗读</span></button>
+          <button class="tool-btn" id="saveResultBtn" type="button">⭐ <span>收藏</span></button>
+          <button class="tool-btn" id="downloadBtn" type="button">⬇ <span>导出</span></button>
+        </div>
+        <div class="panel-body">
+          <textarea class="translator-text result-text" id="resultText" readonly placeholder="译文会显示在这里。若接口返回备选译法、词典释义或歧义说明，将显示在下方。"></textarea>
+        </div>
+        <div class="panel-footer">
+          <span class="char-count" id="resultCharCount">0 字符</span>
+          <span class="tool-btn" id="resultLangHint">目标语言：简体中文</span>
+        </div>
+      </article>
+    </section>
+
+    <section class="insight-grid" aria-label="歧义与备选译法">
+      <article class="insight-card glass">
+        <h2>🧭 歧义与语境说明</h2>
+        <div id="ambiguityContent">
+          <div class="empty-note">翻译后，这里会展示机器接口返回的词典释义、AI 语境解释，或本地常见多义词提示。免费接口通常只返回一个主译文，复杂歧义建议切换到自定义 AI 引擎。</div>
+        </div>
+      </article>
+      <article class="insight-card glass">
+        <h2>🔀 备选译法</h2>
+        <div id="alternativesContent">
+          <div class="empty-note">若当前引擎支持 alternatives，或自定义 AI 返回多个译法，会列在这里；点击可替换译文。</div>
+        </div>
+      </article>
+    </section>
+
+    <footer class="footer">
+      <p>所有设置仅保存在当前浏览器 localStorage；API Key 不会上传到本页面之外的服务器。</p>
+      <p>免费公共接口可能限流、变更或被网络环境阻断；重要翻译请结合语境校对。</p>
+    </footer>
+  </main>
+
+  <div class="backdrop" id="backdrop"></div>
+
+  <aside class="drawer" id="historyDrawer" aria-label="翻译历史" aria-hidden="true">
+    <div class="drawer-head">
+      <h2>翻译历史</h2>
+      <button class="icon-btn" id="historyCloseBtn" type="button" aria-label="关闭历史">✕</button>
+    </div>
+    <div class="drawer-body">
+      <div class="settings-actions" style="margin-top:0;margin-bottom:14px;">
+        <button class="btn danger small" id="historyClearBtn" type="button">清空历史</button>
+      </div>
+      <div class="history-list" id="historyList"></div>
+    </div>
+  </aside>
+
+  <aside class="drawer" id="settingsDrawer" aria-label="自定义设置" aria-hidden="true">
+    <div class="drawer-head">
+      <h2>高度自定义</h2>
+      <button class="icon-btn" id="settingsCloseBtn" type="button" aria-label="关闭设置">✕</button>
+    </div>
+    <div class="drawer-body">
+      <section class="settings-section">
+        <h3>外观与毛玻璃</h3>
+        <div class="setting-row">
+          <label for="themeMode">主题模式</label>
+          <div class="segmented" id="themeMode">
+            <button type="button" data-theme-value="light">浅色</button>
+            <button type="button" data-theme-value="dark">深色</button>
+            <button type="button" data-theme-value="auto">跟随系统</button>
+          </div>
+        </div>
+        <div class="setting-row">
+          <label>强调色</label>
+          <div class="color-row" id="accentColor">
+            <button class="color-dot" type="button" data-accent="#5b6cff" style="background:#5b6cff" aria-label="靛蓝"></button>
+            <button class="color-dot" type="button" data-accent="#7c3aed" style="background:#7c3aed" aria-label="紫色"></button>
+            <button class="color-dot" type="button" data-accent="#0ea5e9" style="background:#0ea5e9" aria-label="天蓝"></button>
+            <button class="color-dot" type="button" data-accent="#10b981" style="background:#10b981" aria-label="翠绿"></button>
+            <button class="color-dot" type="button" data-accent="#f97316" style="background:#f97316" aria-label="橙色"></button>
+            <button class="color-dot" type="button" data-accent="#e11d48" style="background:#e11d48" aria-label="玫红"></button>
+          </div>
+        </div>
+        <div class="setting-row">
+          <label for="bgMode">背景风格</label>
+          <div class="segmented" id="bgMode">
+            <button type="button" data-bg-value="aurora">极光</button>
+            <button type="button" data-bg-value="grid">网格</button>
+            <button type="button" data-bg-value="solid">纯色</button>
+          </div>
+        </div>
+        <div class="setting-row">
+          <label for="glassBlur">毛玻璃模糊度</label>
+          <div class="range-row"><input type="range" id="glassBlur" min="0" max="40" step="1" /><span class="range-value" id="glassBlurValue">22px</span></div>
+        </div>
+        <div class="setting-row">
+          <label for="glassOpacity">玻璃不透明度</label>
+          <div class="range-row"><input type="range" id="glassOpacity" min="20" max="92" step="1" /><span class="range-value" id="glassOpacityValue">58%</span></div>
+        </div>
+        <div class="setting-row">
+          <label for="radiusRange">圆角大小</label>
+          <div class="range-row"><input type="range" id="radiusRange" min="10" max="34" step="1" /><span class="range-value" id="radiusValue">22px</span></div>
+        </div>
+        <div class="setting-row">
+          <label for="fontSizeRange">正文字号</label>
+          <div class="range-row"><input type="range" id="fontSizeRange" min="13" max="21" step="1" /><span class="range-value" id="fontSizeValue">16px</span></div>
+        </div>
+        <div class="setting-row">
+          <label for="fontFamilySelect">字体</label>
+          <select class="field" id="fontFamilySelect">
+            <option value="system">系统默认</option>
+            <option value="noto">Noto Sans SC / Inter</option>
+            <option value="serif">衬线字体</option>
+            <option value="mono">等宽字体</option>
+          </select>
+        </div>
+        <div class="setting-row">
+          <label for="customCss">自定义 CSS</label>
+          <textarea class="field" id="customCss" placeholder="例如：.panel { border-radius: 30px; }"></textarea>
+          <span class="hint">仅作用于当前浏览器；可用于进一步改色、间距、阴影和字体。</span>
+        </div>
+      </section>
+
+      <section class="settings-section">
+        <h3>翻译偏好</h3>
+        <div class="setting-row">
+          <label for="engineSelectSettings">默认引擎</label>
+          <select class="field" id="engineSelectSettings">
+            <option value="google">Google GTX（免费备用）</option>
+            <option value="mymemory">MyMemory（免费备用）</option>
+            <option value="libre">LibreTranslate</option>
+            <option value="openai">自定义 AI / OpenAI 兼容</option>
+            <option value="deepl">DeepL 兼容代理</option>
+          </select>
+        </div>
+        <div class="setting-row">
+          <label for="styleSelect">翻译风格（AI 引擎生效）</label>
+          <select class="field" id="styleSelect">
+            <option value="auto">自动判断</option>
+            <option value="standard">标准自然</option>
+            <option value="spoken">口语化</option>
+            <option value="formal">正式书面</option>
+            <option value="business">商务</option>
+            <option value="technical">技术文档</option>
+            <option value="literary">文学化</option>
+            <option value="concise">简洁直译</option>
+          </select>
+        </div>
+        <div class="setting-row">
+          <label for="autoTranslate">输入后自动翻译</label>
+          <label class="switch"><input type="checkbox" id="autoTranslate" /><span class="slider"></span></label>
+        </div>
+        <div class="setting-row">
+          <label for="debounceRange">自动翻译延迟</label>
+          <div class="range-row"><input type="range" id="debounceRange" min="250" max="2000" step="50" /><span class="range-value" id="debounceValue">600ms</span></div>
+        </div>
+        <div class="setting-row">
+          <label for="showAlternatives">显示备选译法</label>
+          <label class="switch"><input type="checkbox" id="showAlternatives" /><span class="slider"></span></label>
+        </div>
+        <div class="setting-row">
+          <label for="showAmbiguity">显示歧义与语境说明</label>
+          <label class="switch"><input type="checkbox" id="showAmbiguity" /><span class="slider"></span></label>
+        </div>
+        <div class="setting-row">
+          <label for="dictionaryLookup">英文单词词典释义</label>
+          <label class="switch"><input type="checkbox" id="dictionaryLookup" /><span class="slider"></span></label>
+        </div>
+        <div class="setting-row">
+          <label for="glossaryReplace">免费引擎发送前替换术语表</label>
+          <label class="switch"><input type="checkbox" id="glossaryReplace" /><span class="slider"></span></label>
+        </div>
+        <div class="setting-row">
+          <label for="autoSpeak">翻译完成后自动朗读译文</label>
+          <label class="switch"><input type="checkbox" id="autoSpeak" /><span class="slider"></span></label>
+        </div>
+        <div class="setting-row">
+          <label for="saveHistory">保存翻译历史</label>
+          <label class="switch"><input type="checkbox" id="saveHistory" /><span class="slider"></span></label>
+        </div>
+        <div class="setting-row">
+          <label for="historyLimit">历史记录上限</label>
+          <div class="range-row"><input type="range" id="historyLimit" min="10" max="300" step="10" /><span class="range-value" id="historyLimitValue">100</span></div>
+        </div>
+      </section>
+
+      <section class="settings-section">
+        <h3>默认语言与自定义语言</h3>
+        <div class="setting-row">
+          <label for="defaultSource">默认源语言</label>
+          <select class="field" id="defaultSource"></select>
+        </div>
+        <div class="setting-row">
+          <label for="defaultTarget">默认目标语言</label>
+          <select class="field" id="defaultTarget"></select>
+        </div>
+        <div class="setting-row">
+          <label>追加自定义语言代码</label>
+          <div style="display:grid;grid-template-columns: 90px 1fr 1fr auto;gap:8px;width:100%;">
+            <input class="field" id="customLangCode" placeholder="code" />
+            <input class="field" id="customLangZh" placeholder="中文名" />
+            <input class="field" id="customLangNative" placeholder="本地名" />
+            <button class="btn small" id="addCustomLangBtn" type="button">添加</button>
+          </div>
+          <span class="hint">例如某些地区语言或方言可填 `yue`、`nan`、`hak`；具体能否翻译取决于引擎支持。</span>
+        </div>
+      </section>
+
+      <section class="settings-section">
+        <h3>本地术语表</h3>
+        <div class="setting-row">
+          <label>术语 / 固定译法</label>
+          <div style="display:grid;grid-template-columns:1fr 1fr auto;gap:8px;width:100%;">
+            <input class="field" id="glossarySource" placeholder="原文，如：大模型" />
+            <input class="field" id="glossaryTarget" placeholder="译文，如：LLM" />
+            <button class="btn small" id="addGlossaryBtn" type="button">添加</button>
+          </div>
+          <span class="hint">AI 引擎会把术语表作为强制约束；免费引擎可在开启“发送前替换”后做精确字符串替换。</span>
+        </div>
+        <div class="glossary-list" id="glossaryList"></div>
+      </section>
+
+      <section class="settings-section">
+        <h3>翻译服务配置</h3>
+        <div class="setting-row">
+          <label for="mymemoryEmail">MyMemory 邮箱（可选）</label>
+          <input class="field" id="mymemoryEmail" type="email" placeholder="用于提高匿名额度，仅保存在本地" />
+        </div>
+        <div class="setting-row">
+          <label for="libreEndpoint">LibreTranslate 地址</label>
+          <input class="field" id="libreEndpoint" placeholder="https://libretranslate.com" />
+        </div>
+        <div class="setting-row">
+          <label for="libreKey">LibreTranslate API Key（可选）</label>
+          <input class="field" id="libreKey" type="password" placeholder="部分公共实例要求 Key" />
+        </div>
+        <div class="setting-row">
+          <label for="openaiBase">OpenAI 兼容 Base URL</label>
+          <input class="field" id="openaiBase" placeholder="https://api.openai.com/v1" />
+        </div>
+        <div class="setting-row">
+          <label for="openaiKey">OpenAI 兼容 API Key</label>
+          <input class="field" id="openaiKey" type="password" placeholder="仅保存在浏览器 localStorage" />
+        </div>
+        <div class="setting-row">
+          <label for="openaiModel">模型名称</label>
+          <input class="field" id="openaiModel" placeholder="gpt-4o-mini / deepseek-chat / qwen-plus 等" />
+        </div>
+        <div class="setting-row">
+          <label for="openaiPrompt">自定义系统提示词</label>
+          <textarea class="field" id="openaiPrompt" placeholder="要求模型返回主译文、备选译法、语境说明和歧义提示。"></textarea>
+        </div>
+        <div class="setting-row">
+          <label for="deeplEndpoint">DeepL 兼容代理地址</label>
+          <input class="field" id="deeplEndpoint" placeholder="https://your-proxy.example.com/v2/translate" />
+          <span class="hint">DeepL 官方接口通常不允许浏览器直接跨域调用；请使用自己的代理、Cloudflare Worker 或兼容网关。</span>
+        </div>
+        <div class="setting-row">
+          <label for="deeplKey">DeepL Auth Key</label>
+          <input class="field" id="deeplKey" type="password" placeholder="仅保存在本地" />
+        </div>
+      </section>
+
+      <section class="settings-section">
+        <h3>数据管理</h3>
+        <div class="settings-actions">
+          <button class="btn" id="exportSettingsBtn" type="button">导出设置</button>
+          <label class="btn" style="cursor:pointer;">导入设置<input type="file" id="importSettingsFile" accept="application/json" hidden /></label>
+          <button class="btn danger" id="clearHistoryBtn" type="button">清空历史</button>
+          <button class="btn danger" id="resetAllBtn" type="button">恢复默认设置</button>
+        </div>
+        <div class="settings-actions">
+          <button class="btn primary" id="saveSettingsBtn" type="button">保存并关闭</button>
+          <button class="btn ghost" id="resetSettingsBtn" type="button">放弃未保存修改</button>
+        </div>
+      </section>
+    </div>
+  </aside>
+
+  <div class="toast-wrap" id="toastWrap" aria-live="polite"></div>
+
+  <script src="assets/languages.js"></script>
+  <script src="assets/app.js"></script>
+</body>
+</html>
